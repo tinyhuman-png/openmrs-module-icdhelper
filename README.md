@@ -155,6 +155,10 @@ go to **System Administration** then **Manage Global Properties** and set
 `icdhelper.modelDirectory` to the correct absolute path. Then either restart OpenMRS or reload the module from 
 Manage Modules for the change to take effect.
 
+## AI Assistance
+Parts of the code documentation and debugging process were assisted 
+by generative AI tools. All generated content 
+was reviewed and validated by the authors.
 ## Known limitations
 * For now, the models are only able to understand English language. 
 * As the custom Hierarchical BERT was trained on the MIMIC-IV dataset, it performs well given MIMIC-style 
