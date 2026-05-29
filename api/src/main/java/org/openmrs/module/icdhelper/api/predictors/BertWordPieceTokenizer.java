@@ -38,6 +38,8 @@ import java.util.Map;
  * This implementation exists instead of the HuggingFace Java tokenizer binding
  * (ai.djl.huggingface:tokenizers) because that library causes a {@code LinkageError} due to slf4j
  * classloader conflicts in the OpenMRS module classloader environment. The implementation
+ * was developed with the assistance of Claude to ensure exact behavioral 
+ * parity with HuggingFace's {@code BasicTokenizer} and {@code WordpieceTokenizer}.
  * </p>
  * <p>
  * Usage: call {@link #load(String)} once at startup (from {@code SapBertPredictor.initialize()} or
