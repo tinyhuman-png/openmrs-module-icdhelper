@@ -8,7 +8,7 @@ on:
 
 jobs:
   build_and_test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright 1.58 can't install browsers on ubuntu-latest (26.04)
 
     steps:
       #1 Get the code
