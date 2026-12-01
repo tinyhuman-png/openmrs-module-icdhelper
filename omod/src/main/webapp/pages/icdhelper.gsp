@@ -23,9 +23,11 @@
     .match-badge.broader  { background: #f8d7da; color: #721c24; }
     .match-badge.nomatch  { background: #e2e3e5; color: #383d41; }
     .match-badge:hover { opacity: 0.85; text-decoration: underline dotted; }
-    .conf-high   { color: #155724; font-weight: bold; }
-    .conf-medium { color: #856404; }
-    .conf-low    { color: #721c24; }
+    .rank-col { width: 60px; text-align: center !important; vertical-align: middle; }
+    .rank-badge { display: inline-block; min-width: 26px; height: 26px; line-height: 26px; padding: 0 4px;
+        border-radius: 13px; background: #e6efee; color: #00463f; font-weight: bold; font-size: 0.9em;
+        box-sizing: border-box; cursor: default; }
+    .rank-badge:hover { opacity: 0.85; text-decoration: underline dotted; }
 </style>
 
 <script type="text/javascript">
@@ -53,6 +55,7 @@
             selectNote(this);
         });
         jq('.match-badge').tooltip();
+        jq('.rank-badge').tooltip();
     });
 
     function submitAnalysis(type) {
@@ -234,11 +237,11 @@
                         <th>ICD-10-CM Code</th>
                         <th>ICD-10-CM Description</th>
                         <th>Concept Name</th>
-                        <th>Confidence</th>
+                        <th class="rank-col">Rank</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <% icdResults.each { result -> %>
+                    <% icdResults.eachWithIndex { result, rank -> %>
                         <tr class="result-row" onclick="toggleResultSelection(this)" style="cursor: pointer; border-bottom: 1px solid #eee;">
                             <td style="text-align: center; vertical-align: middle;">
                                 <input type="checkbox" name="selectedResults"
@@ -268,20 +271,7 @@
                                         </span>
                                     <% } %>
                             </td>
-                            <%
-                                def confClass = "conf-low"
-                                if (result.confidence != null) {
-                                    if (result.confidence >= 0.75) confClass = "conf-high"
-                                    else if (result.confidence >= 0.50) confClass = "conf-medium"
-                                }
-                            %>
-                            <td class="${ confClass }">
-                                <% if (result.confidence != null) { %>
-                                    ${ String.format("%.2f", result.confidence) }
-                                <% } else { %>
-                                    <span style="color: #999;">N/A</span>
-                                <% } %>
-                            </td>
+                            <td class="rank-col"><span class="rank-badge" title="Position in the model's ranking: 1 = most likely code. This is an order, not a probability.">${ rank + 1 }</span></td>
                         </tr>
                     <% } %>
                 </tbody>
