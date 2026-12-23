@@ -472,6 +472,12 @@
 
         jq('#action').val('save');
 
+        // The note the diagnoses are attached to. It is normally locked when the full note is analyzed, but the
+        // selection suggestions are fetched without submitting the form, so fall back on the selected note.
+        if (!jq('#lockedNoteUuid').val()) {
+            jq('#lockedNoteUuid').val(jq('#selectedNoteUuid').val());
+        }
+
         // Clear any previous hidden clones to prevent duplicates if the user clicks twice
         jq('#icdForm .temp-save-input').remove();
 
