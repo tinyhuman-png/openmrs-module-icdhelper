@@ -1603,4 +1603,68 @@ public class ICDHelperServiceTest extends BaseModuleContextSensitiveTest {
 		Assert.assertEquals(1, results.size());
 		Assert.assertEquals("A00.9", results.get(0).getIcdCode()); // must not be "A00..9"
 	}
+	
+	// Tests for the lookupICD10Code method ("add another code")
+	@Test
+	public void lookupICD10Code_shouldLinkTypedCodeToTheSameConceptAsSuggestions() {
+		when(hierarchicalPredictor.getDescription("A009")).thenReturn("Cholera, unspecified");
+		
+		ICDSearchResult result = serviceImpl.lookupICD10Code(" a00.9 ");
+		
+		Assert.assertNotNull(result);
+		Assert.assertEquals("A00.9", result.getIcdCode());
+		Assert.assertEquals("Cholera, unspecified", result.getDescription());
+		Assert.assertEquals("SAME-AS", result.getMappingType());
+		Assert.assertEquals("Unspecified Cholera", result.getConcept().getName().getName());
+		Assert.assertEquals(service.getConceptByICD10Code("A00.9").getConcept(), result.getConcept());
+	}
+	
+	@Test
+	public void lookupICD10Code_shouldAcceptCodeTypedWithoutDot() {
+		when(hierarchicalPredictor.getDescription("A009")).thenReturn("Cholera, unspecified");
+		
+		ICDSearchResult result = serviceImpl.lookupICD10Code("A009");
+		
+		Assert.assertNotNull(result);
+		Assert.assertEquals("A00.9", result.getIcdCode());
+		Assert.assertTrue(result.isExactMatch());
+	}
+	
+	@Test
+	public void lookupICD10Code_shouldReturnNoMappingResultWhenCodeIsValidButAbsentFromDictionary() {
+		when(hierarchicalPredictor.getDescription("Z999")).thenReturn("Dependence on unspecified enabling machines");
+		
+		ICDSearchResult result = serviceImpl.lookupICD10Code("Z99.9");
+		
+		Assert.assertNotNull(result);
+		Assert.assertEquals("Z99.9", result.getIcdCode());
+		Assert.assertEquals("NO MAPPING", result.getMappingType());
+		Assert.assertNull(result.getConcept());
+		Assert.assertEquals("Dependence on unspecified enabling machines", result.getDescription());
+	}
+	
+	@Test
+	public void lookupICD10Code_shouldReturnNullForUnknownCode() {
+		// the mocked predictor returns null for any code it does not know
+		Assert.assertNull(serviceImpl.lookupICD10Code("A99.99"));
+	}
+	
+	@Test
+	public void lookupICD10Code_shouldReturnNullForMalformedCodeWithoutCallingPredictor() {
+		Assert.assertNull(serviceImpl.lookupICD10Code("not a code"));
+		Assert.assertNull(serviceImpl.lookupICD10Code(""));
+		Assert.assertNull(serviceImpl.lookupICD10Code("12345"));
+		verify(hierarchicalPredictor, never()).getDescription(anyString());
+	}
+	
+	@Test(expected = IllegalArgumentException.class)
+	public void lookupICD10Code_shouldThrowIllegalArgumentIfGivenNull() {
+		serviceImpl.lookupICD10Code(null);
+	}
+	
+	@Test(expected = IllegalStateException.class)
+	public void lookupICD10Code_shouldThrowIllegalStateIfCodeListNotLoaded() {
+		serviceImpl.setHierarchicalPredictor(null);
+		serviceImpl.lookupICD10Code("A00.9");
+	}
 }

@@ -244,6 +244,39 @@ public class ICDHelperServiceImpl extends BaseOpenmrsService implements ICDHelpe
 	
 	/**
 	 * {@inheritDoc}
+	 */
+	@Override
+	public ICDSearchResult lookupICD10Code(String code) throws IllegalArgumentException, IllegalStateException {
+		if (code == null) {
+			throw new IllegalArgumentException("Code must not be null.");
+		}
+		if (hierarchicalPredictor == null) {
+			throw new IllegalStateException("The ICD-10-CM code list is not loaded yet.");
+		}
+		
+		String normalized = code.trim().toUpperCase().replace(".", "").replace(" ", "");
+		if (!normalized.matches("[A-Z][0-9][0-9A-Z]{1,5}")) {
+			return null;
+		}
+		String description = hierarchicalPredictor.getDescription(normalized);
+		if (description == null) {
+			return null;
+		}
+		
+		// Same formatting as the model suggestions: CIEL stores codes with a dot after the 3rd character
+		String formattedCode = normalized.length() > 3 ? normalized.substring(0, 3) + "." + normalized.substring(3)
+		        : normalized;
+		
+		ICDSearchResult result = this.getConceptByICD10Code(formattedCode);
+		if (result == null) {
+			result = new ICDSearchResult(null, "NO MAPPING", formattedCode);
+		}
+		result.setDescription(description);
+		return result;
+	}
+	
+	/**
+	 * {@inheritDoc}
 	 * <p>
 	 * The encounter is resolved from the visit note observation identified by {@code visitNoteUuid}
 	 * . Items that already exist as observations on the encounter are silently skipped. Per-item
