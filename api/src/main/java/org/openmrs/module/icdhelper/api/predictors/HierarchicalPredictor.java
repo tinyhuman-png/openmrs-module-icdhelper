@@ -203,6 +203,20 @@ public class HierarchicalPredictor {
 	}
 	
 	/**
+	 * Returns the ICD-10-CM description of a code, or {@code null} if the code is not a known
+	 * ICD-10-CM code. Used to validate codes typed manually by the user.
+	 * 
+	 * @param code the code without a dot and in upper case (e.g. {@code "I4720"})
+	 * @return the description, or null if unknown or if {@link #initialize} has not been called
+	 */
+	public String getDescription(String code) {
+		if (codeToDescription == null || code == null) {
+			return null;
+		}
+		return codeToDescription.get(code);
+	}
+	
+	/**
 	 * Releases the ONNX session. Call from {@code ICDHelperServiceImpl.shutdownModels()}.
 	 */
 	public void close() {

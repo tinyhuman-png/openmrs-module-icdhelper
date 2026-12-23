@@ -80,6 +80,26 @@ public interface ICDHelperService extends OpenmrsService {
 	        ModuleException, IllegalStateException;
 	
 	/**
+	 * Looks up an ICD-10-CM code typed by the user (the "add another code" feature) and links it to
+	 * the CIEL concept, with exactly the same resolution as the model suggestions (see
+	 * {@link #getConceptByICD10Code}): same-as, broader-than or no mapping.
+	 * <p>
+	 * The input is trimmed, upper-cased, and may be typed with or without the dot ({@code "I47.20"}
+	 * or {@code "i4720"}). The code must exist in the ICD-10-CM code list, otherwise nothing is
+	 * returned: this avoids saving typos as diagnoses.
+	 * </p>
+	 * 
+	 * @param code the code typed by the user; must not be null
+	 * @return the result (formatted code with its dot, ICD-10-CM description, concept and mapping
+	 *         type), or {@code null} if the code is malformed or unknown
+	 * @throws IllegalArgumentException if {@code code} is null
+	 * @throws IllegalStateException if the code list is not loaded yet
+	 */
+	@Authorized(PrivilegeConstants.GET_OBS)
+	@Transactional(readOnly = true)
+	ICDSearchResult lookupICD10Code(String code) throws IllegalArgumentException, IllegalStateException;
+	
+	/**
 	 * Saves a list of selected diagnoses as observations on the encounter associated with the given
 	 * visit note.
 	 * <p>

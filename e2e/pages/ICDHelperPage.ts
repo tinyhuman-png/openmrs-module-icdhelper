@@ -17,7 +17,14 @@ export class ICDHelperPage {
     readonly successMessage: Locator;
     readonly resultTable: Locator;
     readonly resultRows: Locator;
+    readonly selectionTable: Locator;
+    readonly selectedSummary: Locator;
+    readonly selectedChips: Locator;
+    readonly selectionRows: Locator;
     readonly visitNoteSelect: Locator;
+    readonly extraCodeInput: Locator;
+    readonly addCodeButton: Locator;
+    readonly addCodeMessage: Locator;
 
     constructor(page: Page) {
         this.page = page;
@@ -28,8 +35,15 @@ export class ICDHelperPage {
         this.errorMessage = page.locator('.error');
         this.successMessage = page.locator('#success-alert');
         this.resultTable = page.locator('#results-table');
-        this.resultRows = this.resultTable.locator('tbody tr');
+        this.resultRows = this.resultTable.locator('tbody tr.result-row');
+        this.selectionTable = page.locator('#selection-table');
+        this.selectedSummary = page.locator('#selected-summary');
+        this.selectedChips = page.locator('#selected-chips .sel-chip');
+        this.selectionRows = this.selectionTable.locator('tbody tr.result-row');
         this.visitNoteSelect = page.locator('[name="selectedNoteUuid"]');
+        this.extraCodeInput = page.locator('#extraCode');
+        this.addCodeButton = page.getByRole('button', { name: 'Add code' });
+        this.addCodeMessage = page.locator('#addCodeMessage');
     }
 
     async navigate(patientId: string, visitId: string) {
@@ -71,24 +85,31 @@ export class ICDHelperPage {
         await this.selectNote(noteUuid);
         await this.selectTextInNote(textToSelect);
         await this.predictSelectionButton.click();
-        await this.resultTable.waitFor({ timeout: 30_000 });
+        // The selection suggestions are fetched without reloading the page, in their own table
+        await this.selectionTable.waitFor({ state: 'visible', timeout: 30_000 });
+        await this.selectionRows.first().waitFor({ timeout: 30_000 });
     }
 
-    async selectResultByMappingType(mappingType: '<' | '>' | '=' | 'none') {
+    async selectResultByMappingType(mappingType: '<' | '>' | '=' | 'none', rows: Locator = this.resultRows) {
         let row;
 
         if (mappingType === 'none') {
-            row = this.resultRows.filter({
+            row = rows.filter({
                 hasNot: this.page.locator('span.match-badge')
             }).first();
         } else {
-            row = this.resultRows.filter({
+            row = rows.filter({
                 has: this.page.locator('span.match-badge', { hasText: mappingType })
             }).first();
         }
 
         await row.locator('td').first().click();
         return row;
+    }
+
+    async addAnotherCode(code: string) {
+        await this.extraCodeInput.fill(code);
+        await this.addCodeButton.click();
     }
 
     async save() {
@@ -102,6 +123,10 @@ export class ICDHelperPage {
 
     async getResultConcepts(): Promise<string[]> {
         return await this.resultRows.locator('td:nth-child(3)').allTextContents();
+    }
+
+    async getSelectionConcepts(): Promise<string[]> {
+        return await this.selectionRows.locator('td:nth-child(3)').allTextContents();
     }
 
     async getObsCountForPatient(request: APIRequestContext, patientUuid: string,

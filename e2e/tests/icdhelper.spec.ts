@@ -25,7 +25,8 @@ test.describe('ICDHelper module', () => {
         await page.waitForTimeout(200);
         await icdPage.navigate(patient.uuid, visit.uuid);
 
-        await expect(icdPage.resultTable).toHaveCount(0);
+        await expect(icdPage.resultTable).not.toBeVisible();
+        await expect(icdPage.selectionTable).not.toBeVisible();
         await expect(icdPage.errorMessage).not.toBeVisible();
         await expect(icdPage.successMessage).not.toBeVisible();
     });
@@ -67,15 +68,33 @@ test.describe('ICDHelper module', () => {
         expect(nonCodedCount).toBeGreaterThanOrEqual(1);
     });
 
+    test('add another code links it to a CIEL concept without re-running the model', async ({ patient, visit, visitNoteObs }) => {
+        await icdPage.navigate(patient.uuid, visit.uuid);
+        await icdPage.predictFull(visitNoteObs.uuid);
+        await expect(icdPage.resultRows).toHaveCount(20);
+
+        // A valid code, unlikely to be suggested, typed without the dot is added, selected, and shown with its concept
+        await icdPage.addAnotherCode('q909');
+        await expect(icdPage.resultRows).toHaveCount(21);
+        const added = icdPage.resultRows.filter({ hasText: 'Q90.9' }).last();
+        await expect(added.locator('input[name="selectedResults"]')).toBeChecked();
+        await expect(added.locator('.manual-badge')).toBeVisible();
+
+        // An invalid code is rejected with a message and nothing is added
+        await icdPage.addAnotherCode('XYZ');
+        await expect(icdPage.addCodeMessage).toBeVisible();
+        await expect(icdPage.resultRows).toHaveCount(21);
+    });
+
     test('selection mode predict and save workflow', async ({ page, request, patient, visit, visitNoteObs }) => {
         await icdPage.navigate(patient.uuid, visit.uuid);
         await icdPage.predictSelection(visitNoteObs.uuid, 'acute symptoms');
 
-        await expect(icdPage.resultRows.first()).toBeVisible();
+        await expect(icdPage.selectionRows.first()).toBeVisible();
 
-        // Structural assertions
-        await expect(icdPage.resultRows).toHaveCount(20);
-        const allCells = icdPage.resultRows.locator('td:not(:first-child)');
+        // Structural assertions: the best 10 suggestions for the selection
+        await expect(icdPage.selectionRows).toHaveCount(10);
+        const allCells = icdPage.selectionRows.locator('td:not(:first-child)');
         const areAllCellsPopulated = await allCells.evaluateAll((cells) =>
             cells.every(cell => {
                 const text = cell.textContent?.trim();
@@ -85,8 +104,8 @@ test.describe('ICDHelper module', () => {
         expect(areAllCellsPopulated).toBeTruthy();
 
         // Select one SAME-AS and one NO MAPPING result
-        await icdPage.selectResultByMappingType('=');
-        await icdPage.selectResultByMappingType('none');
+        await icdPage.selectResultByMappingType('=', icdPage.selectionRows);
+        await icdPage.selectResultByMappingType('none', icdPage.selectionRows);
         await icdPage.save();
 
         await expect(icdPage.successMessage).toBeVisible();
@@ -104,6 +123,37 @@ test.describe('ICDHelper module', () => {
         );
         expect(codedCount).toBeGreaterThanOrEqual(1);
         expect(nonCodedCount).toBeGreaterThanOrEqual(1);
+    });
+
+    test('summary of selected codes follows the ticked boxes and its crosses untick', async ({ patient, visit, visitNoteObs }) => {
+        await icdPage.navigate(patient.uuid, visit.uuid);
+        await icdPage.predictFull(visitNoteObs.uuid);
+        await expect(icdPage.selectedSummary).not.toBeVisible();
+
+        // Ticking two codes of the full-note list, then adding a third one manually
+        await icdPage.resultRows.nth(0).locator('td').first().click();
+        await icdPage.resultRows.nth(1).locator('td').first().click();
+        await icdPage.addAnotherCode('q909');
+        await expect(icdPage.selectedSummary).toBeVisible();
+        await expect(icdPage.selectedChips).toHaveCount(3);
+
+        // The cross of a chip unticks the code
+        await icdPage.selectedChips.first().locator('.sel-chip-x').click();
+        await expect(icdPage.selectedChips).toHaveCount(2);
+        await expect(icdPage.resultRows.nth(0).locator('input[name="selectedResults"]')).not.toBeChecked();
+    });
+
+    test('selection suggestions are added without removing the full-note list', async ({ patient, visit, visitNoteObs }) => {
+        await icdPage.navigate(patient.uuid, visit.uuid);
+        await icdPage.predictFull(visitNoteObs.uuid);
+        await expect(icdPage.resultRows).toHaveCount(20);
+
+        await icdPage.predictSelection(visitNoteObs.uuid, 'acute symptoms');
+
+        // The full-note list is untouched, and the selection has its own block
+        await expect(icdPage.resultRows).toHaveCount(20);
+        await expect(icdPage.selectionTable).toBeVisible();
+        expect(await icdPage.selectionRows.count()).toBeLessThanOrEqual(10);
     });
 
     test('saving is idempotent: no duplicate diagnoses on second save', async ({ page, request, patient, visit, visitNoteObs }) => {
@@ -194,10 +244,9 @@ test.describe('ICDHelper module', () => {
         const fullNoteCount = await icdPage.getResultCount();
         const fullNoteConcepts = await icdPage.getResultConcepts();
 
-        // Get selection results on a substring
+        // Get selection results on a substring (shown in their own block)
         await icdPage.predictSelection(visitNoteObs.uuid, 'acute symptoms');
-        const selectionCount = await icdPage.getResultCount();
-        const selectionConcepts = await icdPage.getResultConcepts();
+        const selectionConcepts = await icdPage.getSelectionConcepts();
 
         // Results should differ
         const areDifferent =
